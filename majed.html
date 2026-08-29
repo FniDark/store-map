@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>GTA V Store Map</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+*{
+  box-sizing:border-box
+}
+
+html,body{
+  height:100%;
+  margin:0
+}
+
+body{
+  font-family:Arial,sans-serif;
+  background:#111;
+  color:#fff;
+  overflow:hidden
+}
+
+header{
+  height:68px;
+  background:#151515;
+  border-bottom:1px solid #333;
+  display:flex;
+  align-items:center;
+  gap:15px;
+  padding:0 18px;
+  position:relative;
+  z-index:1000
+}
+
+.logo{
+  font-size:22px;
+  font-weight:900;
+  white-space:nowrap
+}
+
+.logo span{
+  color:#e33434
+}
+
+.search{
+  margin-left:auto;
+  width:min(430px,45vw);
+  position:relative
+}
+
+.search input{
+  width:100%;
+  height:40px;
+  background:#CCCCCC;
+  color:#111;
+  border:1px solid #444;
+  border-radius:8px;
+  padding:0 38px 0 14px;
+  outline:none
+}
+
+.search input:focus{
+  border-color:#e33434
+}
+
+.search button{
+  position:absolute;
+  right:4px;
+  top:4px;
+  height:32px;
+  width:32px;
+  border:0;
+  background:none;
+  color:#555;
+  font-size:22px;
+  cursor:pointer
+}
+
+main{
+  height:calc(100% - 68px);
+  display:flex
+}
+
+aside{
+  width:325px;
+  background:#181818;
+  border-right:1px solid #333;
+  padding:16px;
+  overflow:auto;
+  z-index:900
+}
+
+.head{
+  display:flex;
+  justify-content:space-between;
+  align-items:end
+}
+
+.head h2{
+  margin:0;
+  font-size:19px
+}
+
+.count{
+  color:#888;
+  font-size:12px
+}
+
+.filters{
+  display:flex;
+  gap:7px;
+  margin:16px 0
+}
+
+.filter{
+  background:#242424;
+  color:#ddd;
+  border:1px solid #444;
+  border-radius:20px;
+  padding:8px 11px;
+  cursor:pointer
+}
+
+.filter.active{
+  background:#e33434;
+  border-color:#e33434;
+  color:#fff
+}
+
+.result{
+  padding:12px;
+  background:#222;
+  border:1px solid #333;
+  border-radius:8px;
+  margin-bottom:8px;
+  cursor:pointer
+}
+
+.result:hover,
+.result.selected{
+  border-color:#e33434
+}
+
+.result b{
+  display:block;
+  margin-bottom:4px
+}
+
+.result small{
+  color:#999
+}
+
+#map{
+  flex:1;
+  background:#2d3b2d
+}
+
+/* Popup */
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip{
+  background:#181818;
+  color:#fff
+}
+
+.popup-image{
+  width:220px;
+  height:125px;
+  object-fit:cover;
+  border-radius:8px;
+  display:block;
+  margin-bottom:10px;
+}
+
+.popup-title{
+  font-weight:800;
+  font-size:15px;
+}
+
+.popup-sub{
+  color:#aaa;
+  font-size:12px;
+  margin-top:4px
+}
+
+.copy{
+  margin-top:9px;
+  background:#e33434;
+  color:#fff;
+  border:0;
+  border-radius:5px;
+  padding:7px 9px;
+  cursor:pointer
+}
+
+.copy:hover{
+  background:#c92525
+}
+
+/* Marker */
+
+.pin{
+  width:30px;
+  height:30px;
+  border-radius:50% 50% 50% 0;
+  background:#e33434;
+  border:3px solid white;
+  transform:rotate(-45deg);
+  box-shadow:0 2px 8px #000
+}
+
+.pin:after{
+  content:"";
+  position:absolute;
+  width:8px;
+  height:8px;
+  background:white;
+  border-radius:50%;
+  left:8px;
+  top:8px
+}
+
+.badge{
+  position:absolute;
+  right:14px;
+  bottom:14px;
+  z-index:800;
+  background:rgba(0,0,0,.75);
+  padding:8px 10px;
+  border-radius:7px;
+  font-size:11px;
+  color:#bbb
+}
+
+@media(max-width:750px){
+
+  aside{
+    width:245px
+  }
+
+  .logo{
+    font-size:17px
+  }
+
+  .search{
+    width:55vw
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+
+  <div class="logo">
+    FniDark <span>STORE MAP</span>
+  </div>
+
+  <div class="search">
+    <input id="search" placeholder="Search stores..." autocomplete="off">
+    <button id="clear">×</button>
+  </div>
+
+</header>
+
+
+<main>
+
+  <aside>
+
+    <div class="head">
+      <h2>Stores</h2>
+      <span class="count" id="count"></span>
+    </div>
+
+    <div class="filters">
+      <button class="filter active" data-cat="All">ALL</button>
+      <button class="filter" data-cat="24/7">24/7</button>
+      <button class="filter" data-cat="Liquor">Liquor</button>
+    </div>
+
+    <div id="results"></div>
+
+  </aside>
+
+
+  <section id="map">
+
+    <div class="badge">
+      GTA V Atlas • GTA world coordinates
+    </div>
+
+  </section>
+
+</main>
+
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+const STORES = [
+
+  {
+    id:1,
+    name:"24/7 — Strawberry",
+    type:"24/7",
+    x:1535.0,
+    y:-1831.0,
+    image:"https://cdn.discordapp.com/attachments/1361372206814330944/1542982427763408906/52F34AEA-0CCF-4080-A838-C16F578A4C8E.png?ex=6a9335de&is=6a91e45e&hm=4012507994b9782cffe70bc88f31d09ae4823ac6ca49848ae9b6ccfa343c06e5&"
+  },
+
+  {
+    id:2,
+    name:"24/7 — VineWood",
+    type:"24/7",
+    x:1840.0,
+    y:-470.0,
+    image:"https://cdn.discordapp.com/attachments/1361372206814330944/1542981261361152091/C1C642C6-A7FF-415F-B01D-003D19DE6CC1.png?ex=6a9334c7&is=6a91e347&hm=dae20aea6c1cc12fd195138a9189301773db14886ef994d4ca9d86f850db2edd&"
+  },
+
+  {
+    id:3,
+    name:"24/7 — Banham Canyon",
+    type:"24/7",
+    x:-1420.0,
+    y:-321.0,
+    image:"https://cdn.discordapp.com/attachments/1361372206814330944/1542983248328790076/3048BCD7-885F-490E-9FAC-469451D98F8B.png?ex=6a9336a1&is=6a91e521&hm=cd320a8dd1c20841d858458d035df5e298eb29a1dc7c7f41e1f9e8d6aec525cb&"
+  },
+
+  {
+    id:4,
+    name:"24/7 — Chumash",
+    type:"24/7",
+    x:-1620.0,
+    y:85.0,
+    image:"https://cdn.discordapp.com/attachments/1361372206814330944/1542983708988932156/8FF69A46-6F1A-412B-BAC3-AC974B40C1FE.png?ex=6a93370f&is=6a91e58f&hm=09738e6a75d47e3d727f8b351cdee8d59b6b8d150775d5498a0d74b6098318c6&"
+  },
+
+  {
+    id:5,
+    name:"24/7 — Route 68",
+    type:"24/7",
+    x:2036.0,
+    y:1400.0,
+    image:"https://cdn.discordapp.com/attachments/1361372206814330944/1542977042407096361/0186F789-9FEC-4FDE-83D8-1A007F463925.png?ex=6a9330da&is=6a91df5a&hm=5450678ac0df3231cb3ce893448bc4d2089fb2cf4d9a8b2a8254d9acaf0ff242&"
+  },
+
+  {
+    id:6,
+    name:"24/7 — Sandy Shores",
+    type:"24/7",
+    x:3400.0,
+    y:2260.0,
+    image:"https://cdn.discordapp.com/attachments/1361372206814330944/1542975044794454096/97E55DD5-FD87-4D4E-B390-47341D3A6A0A.png?ex=6a932efd&is=6a91dd7d&hm=4545340d7be151d3057180200e1b1a781a450fae84d1e69947e9e93ac8ccba8a&"
+  },
+
+  {
+    id:7,
+    name:"24/7 — Tataviam Mountains",
+    type:"24/7",
+    x:3980.0,
+    y:-450.0,
+    image:"https://cdn.discordapp.com/attachments/1361372206814330944/1542980380754321488/E0BA417E-2105-4BFD-A269-14445EA6B1FB.png?ex=6a9333f5&is=6a91e275&hm=5ae6dacaf281592085ec1b49bc18319254b132f9c6a46dd94dc7873afc172230&"
+  },
+
+  {
+    id:8,
+    name:"24/7 — Grand Senora Desert",
+    type:"24/7",
+    x:4090.0,
+    y:1880.0,
+    image:"https://cdn.discordapp.com/attachments/1361372206814330944/1542976192062431275/5B426465-D776-41D4-B973-4DA034D8851A.png?ex=6a93300f&is=6a91de8f&hm=da360fcf47bd8b3e72eadba9ca2352a6b27d12dd716cb88421af0804455c9fb9&"
+  },
+
+  {
+    id:9,
+    name:"Liquor — San Andreas",
+    type:"Liquor",
+    x:320.0,
+    y:-1450.0,
+    image:"https://cdn.discordapp.com/attachments/1361372206814330944/1542982061952868442/A5D6EBC8-53D1-4970-B08B-924C7CA720E7.png?ex=6a933586&is=6a91e406&hm=32b14b5552f3db40965ebb612f0167c376bd35ebc873f7e6367ed730926a0f65&"
+  },
+
+  {
+    id:10,
+    name:"Liquor — Morningwood",
+    type:"Liquor",
+    x:40.0,
+    y:-1054.0,
+    image:"https://cdn.discordapp.com/attachments/1361372206814330944/1542981846630015107/28AF2DF0-FABD-4621-8036-AFF328873EFA.png?ex=6a933553&is=6a91e3d3&hm=e257a7c3ce6de077a7f1af07e87314f07c0988ed56620e38b698196cc887b31a&"
+  },
+
+  {
+    id:11,
+    name:"Liquor — Banham Canyon",
+    type:"Liquor",
+    x:-1380.523,
+    y:-440.518,
+    image:"https://cdn.discordapp.com/attachments/1361372206814330944/1542976814190694451/image.png?ex=6a9330a3&is=6a91df23&hm=e6e84197fde979a7f4429c2d4ffed69a0d46917a873345476106d9848b013d4d&"
+  },
+
+  {
+    id:12,
+    name:"Liquor — Harmony",
+    type:"Liquor",
+    x:2630.30,
+    y:1440.0,
+    image:"https://cdn.discordapp.com/attachments/1361372206814330944/1542976814190694451/image.png?ex=6a9330a3&is=6a91df23&hm=e6e84197fde979a7f4429c2d4ffed69a0d46917a873345476106d9848b013d4d&"
+  },
+
+  {
+    id:13,
+    name:"Liquor — East Joshua Road",
+    type:"Liquor",
+    x:3900.30,
+    y:2536.0,
+    image:"https://cdn.discordapp.com/attachments/1361372206814330944/1542975677861597244/376202F2-5598-4496-BF12-11B9A1ABD703.png?ex=6a932f94&is=6a91de14&hm=6a0205e55177dcc7a5302c8375c8a006ff65ec362316944afdf4e9b42a2c042e&"
+  }
+
+];
+
+
+const map = L.map('map',{
+  crs:L.CRS.Simple,
+  minZoom:-3,
+  maxZoom:3,
+  zoomControl:true
+});
+
+
+const bounds = [
+  [-4000,-4000],
+  [6000,8000]
+];
+
+
+const localAtlas = L.imageOverlay(
+  'GTAV_ATLUS_2048x2048.png',
+  bounds,
+  {opacity:1}
+);
+
+
+const atlas = L.imageOverlay(
+  'https://www.bragitoff.com/wp-content/uploads/2015/11/GTAV_ATLUS_2048x2048.png',
+  bounds,
+  {opacity:1}
+).addTo(map);
+
+
+atlas.on('error',()=>{
+
+  console.warn(
+    'External Atlas failed; using bundled local image.'
+  );
+
+  localAtlas.addTo(map);
+
+});
+
+
+map.fitBounds(bounds);
+
+
+let cat = 'All';
+
+let markers = new Map();
+
+
+function toLatLng(s){
+
+  return [s.y,s.x];
+
+}
+
+
+function icon(){
+
+  return L.divIcon({
+
+    className:'',
+    html:'<div class="pin"></div>',
+    iconSize:[30,30],
+    iconAnchor:[15,30]
+
+  });
+
+}
+
+
+function filtered(){
+
+  const q =
+    document
+      .getElementById('search')
+      .value
+      .toLowerCase()
+      .trim();
+
+  return STORES.filter(s =>
+
+    (cat === 'All' || s.type === cat) &&
+
+    (!q || s.name.toLowerCase().includes(q))
+
+  );
+
+}
+
+
+function render(){
+
+  markers.forEach(m => m.remove());
+
+  markers.clear();
+
+
+  const list = filtered();
+
+  const box = document.getElementById('results');
+
+  box.innerHTML = '';
+
+
+  document.getElementById('count').textContent =
+    list.length + ' locations';
+
+
+  list.forEach(s => {
+
+    const ll = toLatLng(s);
+
+
+    /*
+      Popup يحتوي على:
+      - صورة المحل
+      - اسم المحل
+      - النوع
+      - الإحداثيات
+      - زر Copy
+    */
+
+    const popup = `
+
+      <div>
+
+        <img
+          src="${s.image}"
+          class="popup-image"
+          alt="${s.name}"
+          onerror="this.style.display='none'"
+        >
+
+        <div class="popup-title">
+          ${s.name}
+        </div>
+
+        <div class="popup-sub">
+          ${s.type} · X: ${s.x} · Y: ${s.y}
+        </div>
+
+        <button
+          class="copy"
+          onclick="navigator.clipboard.writeText('${s.x}, ${s.y}')"
+        >
+          Copy coordinates
+        </button>
+
+      </div>
+
+    `;
+
+
+    const m = L.marker(
+      ll,
+      {
+        icon:icon()
+      }
+    )
+    .addTo(map)
+    .bindPopup(popup);
+
+
+    markers.set(s.id,m);
+
+
+    const el = document.createElement('div');
+
+    el.className = 'result';
+
+    el.innerHTML = `
+
+      <b>${s.name}</b>
+
+      <small>
+        ${s.type} · X ${s.x} · Y ${s.y}
+      </small>
+
+    `;
+
+
+    el.onclick = () => {
+
+      map.setView(ll,1);
+
+      m.openPopup();
+
+      document
+        .querySelectorAll('.result')
+        .forEach(x =>
+          x.classList.remove('selected')
+        );
+
+      el.classList.add('selected');
+
+    };
+
+
+    box.appendChild(el);
+
+  });
+
+
+  if(!list.length){
+
+    box.innerHTML = `
+
+      <div
+        style="
+          text-align:center;
+          color:#777;
+          padding:30px
+        "
+      >
+        No stores found.
+      </div>
+
+    `;
+
+  }
+
+}
+
+
+document
+  .getElementById('search')
+  .oninput = render;
+
+
+document
+  .getElementById('clear')
+  .onclick = () => {
+
+    document.getElementById('search').value = '';
+
+    render();
+
+  };
+
+
+document
+  .querySelectorAll('.filter')
+  .forEach(b => {
+
+    b.onclick = () => {
+
+      cat = b.dataset.cat;
+
+      document
+        .querySelectorAll('.filter')
+        .forEach(x =>
+          x.classList.remove('active')
+        );
+
+      b.classList.add('active');
+
+      render();
+
+    };
+
+  });
+
+
+render();
+
+</script>
+
+</body>
+</html>
